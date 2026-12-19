@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Slot Machine Betting Strategy Simulator — Quant Monte Carlo Lab</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="badge">QUANT MONTE CARLO LAB</div>
+      <h1>Slot Machine Betting Strategy Simulator</h1>
+      <p class="subtitle">
+        Compare 6 betting strategies head-to-head across regulator-anchored RTP machines
+        (CT DCP Land-Based 91.60%, PA Online 94.78%, 96.0% Bonus Hunter, 96.5% Megaways Ultra-Vol, or Custom).
+        See why ruin risk, skewness, and stopping rules reshape your session—without ever beating the house edge.
+      </p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Controls Card -->
+    <section class="card controls-card">
+      <div class="section-header">
+        <h2>1. Configure Machine &amp; Session</h2>
+        <div class="preset-pills" id="machine-pills"></div>
+      </div>
+
+      <div class="machine-meta" id="machine-meta"></div>
+
+      <div class="custom-sliders hidden" id="custom-sliders">
+        <div class="field">
+          <label for="custom-rtp">Custom RTP: <strong id="custom-rtp-val">95.0%</strong></label>
+          <input type="range" id="custom-rtp" min="85" max="98.5" step="0.5" value="95" />
+        </div>
+        <div class="field">
+          <label for="custom-vol">Custom Volatility: <strong id="custom-vol-val">5.0 / 10</strong></label>
+          <input type="range" id="custom-vol" min="1" max="10" step="0.5" value="5" />
+        </div>
+      </div>
+
+      <div class="grid-5">
+        <div class="field">
+          <label for="strat-a">Strategy A (Emerald)</label>
+          <select id="strat-a"></select>
+        </div>
+        <div class="field">
+          <label for="strat-b">Strategy B (Rose)</label>
+          <select id="strat-b"></select>
+        </div>
+        <div class="field">
+          <label for="bankroll">Starting Bankroll ($)</label>
+          <input type="number" id="bankroll" value="500" min="20" max="100000" step="10" />
+        </div>
+        <div class="field">
+          <label for="base-bet">Base Bet ($)</label>
+          <input type="number" id="base-bet" value="2" min="0.25" max="500" step="0.25" />
+        </div>
+        <div class="field">
+          <label for="max-spins">Max Spins / Session</label>
+          <input type="number" id="max-spins" value="500" min="20" max="5000" step="50" />
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <div class="field inline-field">
+          <label for="num-sessions">Monte Carlo Sessions:</label>
+          <select id="num-sessions">
+            <option value="1000">1,000 (Instant)</option>
+            <option value="3000" selected>3,000 (Fast)</option>
+            <option value="10000">10,000 (High Precision)</option>
+          </select>
+        </div>
+        <div class="btn-group">
+          <button id="run-btn" class="btn btn-primary">Run Head-to-Head Simulation</button>
+          <button id="run-all-btn" class="btn btn-secondary">Benchmark All 6 Strategies</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Gauges Row -->
+    <section class="grid-2" id="kpi-row">
+      <div class="card kpi-card accent-a" id="kpi-a"></div>
+      <div class="card kpi-card accent-b" id="kpi-b"></div>
+    </section>
+
+    <!-- Charts Grid -->
+    <section class="grid-2">
+      <div class="card chart-card">
+        <h3>Bankroll Curves (Median &amp; P10–P90 Band)</h3>
+        <div class="chart-wrap"><canvas id="curve-chart"></canvas></div>
+      </div>
+      <div class="card chart-card">
+        <h3>Ending Bankroll Distribution (Histogram)</h3>
+        <div class="chart-wrap"><canvas id="hist-chart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- All-6 Comparison Bar + Table -->
+    <section class="card">
+      <div class="section-header">
+        <h2>2. All-Strategy Comparison Matrix</h2>
+        <span class="hint" id="bench-status">Showing all 6 strategies on current machine</span>
+      </div>
+      <div class="chart-wrap tall-chart"><canvas id="ruin-chart"></canvas></div>
+      <div class="table-wrap">
+        <table id="bench-table">
+          <thead>
+            <tr>
+              <th>Strategy</th>
+              <th>Ruin %</th>
+              <th>Profit %</th>
+              <th>Mean $</th>
+              <th>Median $</th>
+              <th>P90 $</th>
+              <th>P99 $</th>
+              <th>Avg Spins</th>
+              <th>Max DD %</th>
+              <th>Skew</th>
+              <th>Realized RTP</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Live Spin & Test Arcade -->
+    <section class="card arcade-card">
+      <div class="section-header">
+        <h2>3. Live "Spin &amp; Test" Mode</h2>
+        <span class="hint">Watch your chosen Strategy A size bets in real time on the active machine</span>
+      </div>
+
+      <div class="arcade-grid">
+        <div class="slot-cabinet">
+          <div class="reels" id="reels">
+            <div class="reel" id="reel-0">🍒</div>
+            <div class="reel" id="reel-1">7️⃣</div>
+            <div class="reel" id="reel-2">💎</div>
+          </div>
+          <div class="spin-banner" id="spin-banner">Press SPIN to test Strategy A live!</div>
+          <div class="arcade-controls">
+            <button id="spin-1" class="btn btn-primary">Spin 1x</button>
+            <button id="spin-25" class="btn btn-secondary">Auto x25</button>
+            <button id="spin-100" class="btn btn-secondary">Auto x100</button>
+            <button id="spin-reset" class="btn btn-ghost">Reset Session</button>
+          </div>
+        </div>
+
+        <div class="arcade-stats">
+          <div class="mini-kpis">
+            <div class="mini-kpi"><span>Bankroll</span><strong id="live-br">$500.00</strong></div>
+            <div class="mini-kpi"><span>Next Bet</span><strong id="live-bet">$2.00</strong></div>
+            <div class="mini-kpi"><span>Spins</span><strong id="live-spins">0</strong></div>
+            <div class="mini-kpi"><span>Best Hit</span><strong id="live-best">0x</strong></div>
+          </div>
+          <div class="chart-wrap mini-chart"><canvas id="live-chart"></canvas></div>
+          <div class="spin-log" id="spin-log"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer card">
+      <h3>Empirical RTP Anchors &amp; Mathematical Transparency</h3>
+      <ul>
+        <li><strong>Low-Vol Penny (91.60% RTP):</strong> Anchored to Connecticut DCP Tribal-State Compact statutory filings for Foxwoods &amp; Mohegan Sun (2024–2025 average 91.58%–91.60%; 1993–2025 cumulative handle $451.83B, <code>data.ct.gov/d/i6ts-ib7c</code>).</li>
+        <li><strong>Medium-Vol Classic (94.78% RTP):</strong> Anchored to Pennsylvania Gaming Control Board FY2025–26 Interactive Slots realized payout ($110.04B patron winnings on $116.11B wagered).</li>
+        <li><strong>High-Vol Bonus Hunter (96.00% RTP) &amp; Megaways Ultra-Vol (96.50% RTP):</strong> Anchored to regulated online video-slot benchmarks (cf. CT DCP online casino 96.53% blended payout, <code>data.ct.gov/d/imqd-at3c</code>).</li>
+        <li><strong>Paytable Models:</strong> Individual multiplier tiers, hit frequencies, and bonus frequencies are calibrated mathematical models satisfying <code>E[Multiplier] = RTP</code> to floating-point precision.</li>
+      </ul>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
